@@ -9,7 +9,6 @@ Panel principal de `/admin` orientado a **acción**: pendientes del día, bandej
 `/admin` — `src/app/(admin)/admin/page.tsx`
 
 Query params:
-- `range=7|30|90` — ventana de analítica (default `30`)
 - `updated=true` — feedback tras marcar un mensaje como leído desde el dashboard
 
 Carga en paralelo:
@@ -20,7 +19,7 @@ const [unreadMessages, unreadPreview] = await Promise.all([
 ]);
 const [data, analytics] = await Promise.all([
   getDashboardData(unreadMessages),
-  getAnalyticsSummary(rangeDays),
+  getAnalyticsSummary(30), // resumen; detalle en /admin/analytics
 ]);
 ```
 
@@ -56,8 +55,8 @@ Agrega projects, blog, perfil (experiencias/edu/certs + `getAdminProfile`). Calc
 | 1 | Header | fecha + título + “Ver sitio” | Contexto del día |
 | 2 | Operativo | `AttentionPanel`, `UnreadMessagesPanel`, borradores (`RecentList` ×2) | Qué hacer ahora |
 | 3 | Contenido | `StatsCard` ×4, `StatusBar` ×2 | Proyectos, Blog, Mensajes, Perfil (exp+edu+cert) |
-| 4 | Analítica | rango + cards + chart + trend + tops + `RecentVisits` | Ver módulo [Analytics](./analytics.md) |
-| 5 | Recientes + acciones | `RecentList` ×2 + quick actions | Navegación / crear con `?new=1` |
+| 4 | Analítica (resumen) | `AnalyticsCards` 30d + link “Abrir analítica” | Detalle en [Analytics](./analytics.md) `/admin/analytics` |
+| 5 | Recientes + acciones | `RecentList` ×2 + quick actions | Incluye deep-links `?new=1` y link a analítica |
 
 ### Acciones rápidas
 Links reales de creación: `/admin/proyectos?new=1`, `/admin/blog?new=1` (abren el modal de create). También perfil y mensajes.
@@ -88,6 +87,6 @@ Preview (nombre, email, extracto, fecha relativa) + Server Action `markMessageRe
 
 ## 6. Layout del admin
 
-`(admin)/admin/layout.tsx`: `export const dynamic = "force-dynamic"`, guardia de auth, sidebar, ThemeToggle admin, sign-out, `AdminMobileNav`.
+`(admin)/admin/layout.tsx`: `export const dynamic = "force-dynamic"`, guardia de auth, sidebar (incl. Analítica), ThemeToggle admin, sign-out, `AdminMobileNav`.
 
 Services con `try/catch` usan `unstable_rethrow` para no tragar `DYNAMIC_SERVER_USAGE`.

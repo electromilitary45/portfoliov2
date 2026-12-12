@@ -14,6 +14,7 @@ const adminNavItems = [
     { label: "Blog", href: "/admin/blog" },
     { label: "Perfil", href: "/admin/perfil" },
     { label: "Mensajes", href: "/admin/mensajes" },
+    { label: "Analítica", href: "/admin/analytics" },
 ];
 
 export default async function AdminLayout({

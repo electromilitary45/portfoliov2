@@ -4,6 +4,7 @@ import type {
   AnalyticsRange,
   AnalyticsSummary,
   DailyVisits,
+  NamedCount,
   PageView,
 } from "@/features/analytics/analytics.type";
 
@@ -12,7 +13,21 @@ type RawPageView = {
   path: string;
   referrer: string;
   visitor_id: string | null;
+  session_id: string | null;
+  device: string | null;
+  os: string | null;
+  browser: string | null;
+  country: string | null;
+  utm_source: string | null;
   created_at: string;
+};
+
+type RawEvent = {
+  path: string;
+  event_type: string;
+  event_value: number | null;
+  meta: Record<string, unknown> | null;
+  session_id: string | null;
 };
 
 function mapPageView(row: RawPageView): PageView {
@@ -21,6 +36,12 @@ function mapPageView(row: RawPageView): PageView {
     path: row.path,
     referrer: row.referrer,
     visitorId: row.visitor_id,
+    sessionId: row.session_id,
+    device: row.device,
+    os: row.os,
+    browser: row.browser,
+    country: row.country,
+    utmSource: row.utm_source,
     createdAt: row.created_at,
   };
 }
@@ -51,14 +72,37 @@ function emptySummary(rangeDays: AnalyticsRange): AnalyticsSummary {
     totalVisits: 0,
     todayVisits: 0,
     uniqueVisitors: 0,
+    sessions: 0,
+    bounceRate: 0,
+    avgEngagementSeconds: 0,
+    avgScrollDepth: 0,
     rangeDays,
     periodVisits: 0,
     previousPeriodVisits: 0,
     dailyVisits: [],
     topPages: [],
     topReferrers: [],
+    topDevices: [],
+    topCountries: [],
+    topUtmSources: [],
+    topOutbound: [],
     recentVisits: [],
   };
+}
+
+function topCounts(
+  values: Array<string | null | undefined>,
+  limit = 8,
+): NamedCount[] {
+  const map = new Map<string, number>();
+  for (const value of values) {
+    if (!value) continue;
+    map.set(value, (map.get(value) ?? 0) + 1);
+  }
+  return [...map.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
 }
 
 export async function getAnalyticsSummary(
@@ -79,58 +123,76 @@ export async function getAnalyticsSummary(
       todayRes,
       periodRes,
       previousRes,
-      pagesRes,
-      referrersRes,
       recentRes,
+      eventsRes,
     ] = await Promise.all([
-      supabase.from("page_views").select("*", { count: "exact", head: true }),
       supabase
         .from("page_views")
         .select("*", { count: "exact", head: true })
+        .eq("is_bot", false),
+      supabase
+        .from("page_views")
+        .select("*", { count: "exact", head: true })
+        .eq("is_bot", false)
         .gte("created_at", today.start)
         .lt("created_at", today.end),
       supabase
         .from("page_views")
-        .select("created_at, visitor_id")
+        .select(
+          "id,path,referrer,visitor_id,session_id,device,os,browser,country,utm_source,created_at",
+        )
+        .eq("is_bot", false)
         .gte("created_at", rangeStart),
       supabase
         .from("page_views")
         .select("*", { count: "exact", head: true })
+        .eq("is_bot", false)
         .gte("created_at", previousStart)
         .lt("created_at", rangeStart),
       supabase
         .from("page_views")
-        .select("path")
-        .gte("created_at", rangeStart),
-      supabase
-        .from("page_views")
-        .select("referrer")
-        .gte("created_at", rangeStart)
-        .neq("referrer", ""),
-      supabase
-        .from("page_views")
-        .select("id,path,referrer,visitor_id,created_at")
+        .select(
+          "id,path,referrer,visitor_id,session_id,device,os,browser,country,utm_source,created_at",
+        )
+        .eq("is_bot", false)
         .order("created_at", { ascending: false })
         .limit(10),
+      supabase
+        .from("analytics_events")
+        .select("path,event_type,event_value,meta,session_id")
+        .gte("created_at", rangeStart),
     ]);
 
     const totalVisits = totalRes.count ?? 0;
     const todayVisits = todayRes.count ?? 0;
     const previousPeriodVisits = previousRes.count ?? 0;
+    const allViews = (periodRes.data ?? []) as RawPageView[];
+    const events = (eventsRes.data ?? []) as RawEvent[];
 
-    const allViews = periodRes.data ?? [];
     const uniqueIds = new Set(
       allViews.filter((v) => v.visitor_id).map((v) => v.visitor_id),
     );
     const uniqueVisitors = uniqueIds.size;
     const periodVisits = allViews.length;
 
+    const sessionCounts = new Map<string, number>();
+    for (const view of allViews) {
+      const key = view.session_id || view.visitor_id || view.id;
+      sessionCounts.set(key, (sessionCounts.get(key) ?? 0) + 1);
+    }
+    const sessions = sessionCounts.size;
+    const bounced = [...sessionCounts.values()].filter((n) => n === 1).length;
+    const bounceRate =
+      sessions > 0 ? Math.round((bounced / sessions) * 100) : 0;
+
     const dailyMap = new Map<string, { visits: number; unique: Set<string> }>();
     for (let i = rangeDays - 1; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
-      dailyMap.set(key, { visits: 0, unique: new Set() });
+      dailyMap.set(d.toISOString().slice(0, 10), {
+        visits: 0,
+        unique: new Set(),
+      });
     }
 
     for (const v of allViews) {
@@ -151,7 +213,7 @@ export async function getAnalyticsSummary(
     );
 
     const pageCount = new Map<string, number>();
-    for (const v of pagesRes.data ?? []) {
+    for (const v of allViews) {
       pageCount.set(v.path, (pageCount.get(v.path) ?? 0) + 1);
     }
     const topPages = [...pageCount.entries()]
@@ -159,35 +221,104 @@ export async function getAnalyticsSummary(
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
 
-    const refCount = new Map<string, number>();
-    for (const v of referrersRes.data ?? []) {
-      const ref = v.referrer || "(direct)";
-      refCount.set(ref, (refCount.get(ref) ?? 0) + 1);
-    }
-    const topReferrers = [...refCount.entries()]
-      .map(([referrer, count]) => ({ referrer, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+    const topReferrers = topCounts(
+      allViews.map((v) => v.referrer || "(direct)"),
+    ).map(({ name, count }) => ({ referrer: name, count }));
 
-    const recentVisits = (recentRes.data ?? []).map((row) =>
-      mapPageView(row as RawPageView),
+    const topDevices = topCounts(allViews.map((v) => v.device));
+    const topCountries = topCounts(allViews.map((v) => v.country));
+    const topUtmSources = topCounts(allViews.map((v) => v.utm_source));
+
+    const engagementValues = events
+      .filter((e) => e.event_type === "engagement_time" && e.event_value != null)
+      .map((e) => Number(e.event_value));
+    const avgEngagementSeconds =
+      engagementValues.length > 0
+        ? Math.round(
+            engagementValues.reduce((a, b) => a + b, 0) /
+              engagementValues.length,
+          )
+        : 0;
+
+    const scrollBySessionPath = new Map<string, number>();
+    for (const event of events) {
+      if (event.event_type !== "scroll_depth" || event.event_value == null) {
+        continue;
+      }
+      const key = `${event.session_id ?? "anon"}:${event.path}`;
+      const current = scrollBySessionPath.get(key) ?? 0;
+      scrollBySessionPath.set(
+        key,
+        Math.max(current, Number(event.event_value)),
+      );
+    }
+    const scrollValues = [...scrollBySessionPath.values()];
+    const avgScrollDepth =
+      scrollValues.length > 0
+        ? Math.round(
+            scrollValues.reduce((a, b) => a + b, 0) / scrollValues.length,
+          )
+        : 0;
+
+    const outboundHosts: string[] = [];
+    for (const event of events) {
+      if (event.event_type !== "outbound_click") continue;
+      const host =
+        typeof event.meta?.host === "string"
+          ? event.meta.host
+          : typeof event.meta?.url === "string"
+            ? event.meta.url
+            : "external";
+      outboundHosts.push(host);
+    }
+    const topOutbound = topCounts(outboundHosts);
+
+    const recentVisits = ((recentRes.data ?? []) as RawPageView[]).map(
+      mapPageView,
     );
 
     return {
       totalVisits,
       todayVisits,
       uniqueVisitors,
+      sessions,
+      bounceRate,
+      avgEngagementSeconds,
+      avgScrollDepth,
       rangeDays,
       periodVisits,
       previousPeriodVisits,
       dailyVisits,
       topPages,
       topReferrers,
+      topDevices,
+      topCountries,
+      topUtmSources,
+      topOutbound,
       recentVisits,
     };
   } catch (err) {
     unstable_rethrow(err);
     console.error("Analytics summary error:", err);
     return emptySummary(rangeDays);
+  }
+}
+
+export async function getPageViewCount(path: string): Promise<number> {
+  if (shouldUseMock()) return 0;
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { count, error } = await supabase
+      .from("page_views")
+      .select("*", { count: "exact", head: true })
+      .eq("path", path)
+      .eq("is_bot", false);
+
+    if (error) return 0;
+    return count ?? 0;
+  } catch (err) {
+    unstable_rethrow(err);
+    return 0;
   }
 }

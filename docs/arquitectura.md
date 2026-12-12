@@ -40,10 +40,13 @@ src/
 │   │   ├── proyectos/page.tsx
 │   │   ├── blog/page.tsx
 │   │   ├── mensajes/page.tsx
+│   │   ├── analytics/page.tsx      # Analítica dedicada
 │   │   └── perfil/page.tsx
 │   ├── (auth)/admin/login/page.tsx # Login independiente (sin nav)
 │   ├── actions/                    # Server Actions ("use server") por módulo
-│   └── api/analytics/track/route.ts
+│   └── api/analytics/
+│       ├── track/route.ts          # pageviews
+│       └── event/route.ts          # engagement events
 ├── components/
 │   ├── analytics/AnalyticsTracker.tsx
 │   ├── home/                       # Secciones de la página principal

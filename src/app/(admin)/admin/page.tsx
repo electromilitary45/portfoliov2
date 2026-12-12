@@ -1,10 +1,7 @@
 import { FolderKanban, FileText, Mail, UserRound } from "lucide-react";
 import Link from "next/link";
 import { getDashboardData } from "@/features/dashboard/dashboard.service";
-import {
-  getAnalyticsSummary,
-} from "@/features/analytics/analytics.service";
-import { parseAnalyticsRange } from "@/features/analytics/analytics.type";
+import { getAnalyticsSummary } from "@/features/analytics/analytics.service";
 import {
   getUnreadMessages,
   getUnreadMessagesCount,
@@ -15,22 +12,15 @@ import { StatusBar } from "@/features/dashboard/components/StatusBar";
 import { AttentionPanel } from "@/features/dashboard/components/AttentionPanel";
 import { UnreadMessagesPanel } from "@/features/dashboard/components/UnreadMessagesPanel";
 import { AnalyticsCards } from "@/features/analytics/components/AnalyticsCards";
-import { AnalyticsRangeSelector } from "@/features/analytics/components/AnalyticsRangeSelector";
-import { VisitsChart } from "@/features/analytics/components/VisitsChart";
-import { TopPagesTable } from "@/features/analytics/components/TopPagesTable";
-import { TopReferrers } from "@/features/analytics/components/TopReferrers";
-import { WeeklyTrend } from "@/features/analytics/components/WeeklyTrend";
-import { RecentVisits } from "@/features/analytics/components/RecentVisits";
 
 type AdminDashboardPageProps = {
-  searchParams: Promise<{ range?: string; updated?: string }>;
+  searchParams: Promise<{ updated?: string }>;
 };
 
 export default async function AdminDashboardPage({
   searchParams,
 }: AdminDashboardPageProps) {
   const params = await searchParams;
-  const rangeDays = parseAnalyticsRange(params.range);
 
   const [unreadMessages, unreadPreview] = await Promise.all([
     getUnreadMessagesCount(),
@@ -39,7 +29,7 @@ export default async function AdminDashboardPage({
 
   const [data, analytics] = await Promise.all([
     getDashboardData(unreadMessages),
-    getAnalyticsSummary(rangeDays),
+    getAnalyticsSummary(30),
   ]);
 
   const todayLabel = new Date().toLocaleDateString("es-ES", {
@@ -53,6 +43,7 @@ export default async function AdminDashboardPage({
     { label: "Nuevo Post", href: "/admin/blog?new=1" },
     { label: "Editar Perfil", href: "/admin/perfil" },
     { label: "Ver mensajes", href: "/admin/mensajes" },
+    { label: "Abrir analítica", href: "/admin/analytics" },
   ];
 
   return (
@@ -64,7 +55,7 @@ export default async function AdminDashboardPage({
           </p>
           <h1 className="mt-2 text-3xl font-light text-white">Dashboard</h1>
           <p className="mt-1.5 max-w-xl text-sm text-neutral-400">
-            Qué revisar hoy, borradores pendientes y tráfico del sitio público.
+            Qué revisar hoy, borradores pendientes y un resumen del tráfico.
           </p>
         </div>
         <Link
@@ -81,7 +72,6 @@ export default async function AdminDashboardPage({
         </p>
       )}
 
-      {/* Operativo: atención + mensajes + borradores */}
       <section className="grid gap-4 xl:grid-cols-3">
         <AttentionPanel items={data.attention} />
         <UnreadMessagesPanel
@@ -106,7 +96,6 @@ export default async function AdminDashboardPage({
         </div>
       </section>
 
-      {/* Salud de contenido */}
       <section className="mt-12">
         <div className="mb-6">
           <h2 className="text-xl font-light text-white">Contenido</h2>
@@ -168,61 +157,42 @@ export default async function AdminDashboardPage({
         </div>
       </section>
 
-      {/* Analítica */}
       <section className="mt-12">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-xl font-light text-white">Analítica Web</h2>
+            <h2 className="text-xl font-light text-white">Analítica (30 días)</h2>
             <p className="mt-1 font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
-              Tráfico y visitantes del sitio público
+              Resumen rápido del sitio público
             </p>
           </div>
-          <AnalyticsRangeSelector current={rangeDays} />
+          <Link
+            href="/admin/analytics"
+            className="border border-red-500/40 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.18em] text-red-300 transition hover:border-red-500 hover:bg-red-500/10"
+          >
+            Abrir analítica
+          </Link>
         </div>
 
         {analytics.periodVisits === 0 && analytics.totalVisits === 0 ? (
           <div className="border border-white/10 bg-white/[0.02] px-5 py-10 text-center">
             <p className="text-sm text-neutral-400">
-              Todavía no hay tráfico registrado. Cuando el sitio reciba visitas,
-              verás gráficos y páginas populares aquí.
+              Todavía no hay tráfico registrado. Abre la página de analítica
+              cuando empiecen a llegar visitas.
             </p>
           </div>
         ) : (
-          <>
-            <AnalyticsCards
-              totalVisits={analytics.totalVisits}
-              todayVisits={analytics.todayVisits}
-              uniqueVisitors={analytics.uniqueVisitors}
-              periodVisits={analytics.periodVisits}
-              previousPeriodVisits={analytics.previousPeriodVisits}
-              rangeDays={analytics.rangeDays}
-              sparkline={analytics.dailyVisits}
-            />
-
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
-              <div className="lg:col-span-2">
-                <VisitsChart
-                  data={analytics.dailyVisits}
-                  rangeDays={analytics.rangeDays}
-                />
-              </div>
-              <WeeklyTrend
-                current={analytics.periodVisits}
-                previous={analytics.previousPeriodVisits}
-                rangeDays={analytics.rangeDays}
-              />
-            </div>
-
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
-              <TopPagesTable data={analytics.topPages} />
-              <TopReferrers data={analytics.topReferrers} />
-              <RecentVisits data={analytics.recentVisits} />
-            </div>
-          </>
+          <AnalyticsCards
+            totalVisits={analytics.totalVisits}
+            todayVisits={analytics.todayVisits}
+            uniqueVisitors={analytics.uniqueVisitors}
+            periodVisits={analytics.periodVisits}
+            previousPeriodVisits={analytics.previousPeriodVisits}
+            rangeDays={analytics.rangeDays}
+            sparkline={analytics.dailyVisits}
+          />
         )}
       </section>
 
-      {/* Recientes + acciones */}
       <section className="mt-12 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <RecentList

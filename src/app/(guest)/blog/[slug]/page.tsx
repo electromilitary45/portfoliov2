@@ -11,6 +11,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { getBlogPostBySlug, getPublishedBlogPosts } from "@/features/blog/blog-post.service";
 import type { BlogPostImage } from "@/features/blog/blog-post.type";
 import { ImageCarousel } from "@/components/ui/ImageCarousel";
+import { getPageViewCount } from "@/features/analytics/analytics.service";
 
 type BlogPostDetailPageProps = {
   params: Promise<{
@@ -83,7 +84,10 @@ export default async function BlogPostDetailPage({
   const displayImages = getDisplayImages(post);
   const hasImages = displayImages.length > 0;
 
-  const allPosts = await getPublishedBlogPosts();
+  const [allPosts, viewCount] = await Promise.all([
+    getPublishedBlogPosts(),
+    getPageViewCount(`/blog/${post.slug}`),
+  ]);
   const currentIndex = allPosts.findIndex((p) => p.slug === post.slug);
   const prevPost = currentIndex < allPosts.length - 1 ? allPosts[currentIndex + 1] : null;
   const nextPost = currentIndex > 0 ? allPosts[currentIndex - 1] : null;
@@ -109,6 +113,15 @@ export default async function BlogPostDetailPage({
             <span>{post.readingTime}</span>
             <span>/</span>
             <span>{post.publishedAt ? new Date(post.publishedAt).toLocaleDateString("es-ES") : "Sin fecha"}</span>
+            {viewCount > 0 && (
+              <>
+                <span>/</span>
+                <span>
+                  {viewCount.toLocaleString("es-ES")} lectura
+                  {viewCount === 1 ? "" : "s"}
+                </span>
+              </>
+            )}
           </div>
 
           <p className="mt-10 text-xl leading-9 text-neutral-600">

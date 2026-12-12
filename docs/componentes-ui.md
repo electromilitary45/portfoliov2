@@ -83,7 +83,7 @@ Todos son Server Components async (salvo indicación).
 ## 4. `analytics/`
 
 ### `AnalyticsTracker.tsx` (client)
-Montado en el root layout. Genera/persiste UUID en localStorage y envía `{path, referrer, visitor_id}` por beacon a `/api/analytics/track` en cada cambio de ruta (excluye `/admin` y `/_`). Ver [Analytics](./modulos/analytics.md).
+Montado en el root layout. Persiste `visitor_id` (localStorage) y `session_id` (sessionStorage); envía pageviews enriquecidos a `/api/analytics/track` y engagement (scroll/tiempo/outbound) a `/api/analytics/event`. Excluye `/admin`, `/_*` y sesiones `sb-*`. Ver [Analytics](./modulos/analytics.md).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Esquema completo, migraciones, políticas RLS y buckets de storage.
 
-Fuente de verdad: `supabase/migrations/` (13 migraciones, sin `config.toml` ni seed aparte).
+Fuente de verdad: `supabase/migrations/` (16 migraciones, sin `config.toml` ni seed aparte).
 
 ---
 
@@ -102,7 +102,7 @@ RLS: lectura pública; authenticated gestiona.
 Se inserta **una fila vacía por defecto**: la app la trata como singleton.
 RLS: lectura pública; authenticated gestiona.
 
-### 1.7 `page_views` — [013]
+### 1.7 `page_views` — [013] + [016]
 
 | Columna | Tipo |
 |---------|------|
@@ -110,11 +110,31 @@ RLS: lectura pública; authenticated gestiona.
 | `path` | text NOT NULL (indexado) |
 | `referrer` | text default '' |
 | `visitor_id` | text nullable |
+| `session_id` | text nullable |
+| `utm_source`, `utm_medium`, `utm_campaign` | text nullable |
+| `device`, `os`, `browser` | text nullable |
+| `country` | text nullable (ISO-2 vía Vercel) |
+| `is_bot` | boolean default false |
 | `created_at` | timestamptz (indexado) |
 
+Índices extra [016]: `(path, created_at)`, `(is_bot, created_at)`, `(session_id)`.
 RLS: **anon puede INSERT** (tracking público); authenticated SELECT. Grants completos para anon/authenticated/service_role.
 
-### 1.8 `contact_messages` — [014]
+### 1.8 `analytics_events` — [016]
+
+| Columna | Tipo | Notas |
+|---------|------|-------|
+| `id` | uuid PK | |
+| `visitor_id`, `session_id` | text | nullable |
+| `path` | text NOT NULL | |
+| `event_type` | text | CHECK `scroll_depth` / `engagement_time` / `outbound_click` |
+| `event_value` | numeric | %, segundos, o null |
+| `meta` | jsonb | default `{}` (ej. host/url outbound) |
+| `created_at` | timestamptz | |
+
+RLS: INSERT anon + authenticated; SELECT authenticated.
+
+### 1.9 `contact_messages` — [014]
 
 | Columna | Tipo | Notas |
 |---------|------|-------|
@@ -160,6 +180,7 @@ RLS: **anon Y authenticated pueden INSERT** (el admin puede navegar el sitio con
 | 013 | `create_page_views_table.sql` | Tabla page_views + INSERT anónimo |
 | 014 | `create_contact_messages_table.sql` | Tabla contact_messages + INSERT anónimo + gestión autenticada |
 | 015 | `add_authenticated_insert_contact_messages.sql` | INSERT policy para authenticated (form con sesión de admin activa) |
+| 016 | `analytics_enrichment.sql` | Enriquecer page_views + tabla analytics_events |
 
 ---
 
@@ -174,7 +195,8 @@ profiles (singleton)
 
 projects      → standalone (is_featured, sort_order)
 blog_posts    → images jsonb embebido
-page_views    → standalone (agregado en dashboard)
+page_views         → standalone (agregado en /admin/analytics)
+analytics_events   → engagement (scroll/time/outbound)
 ```
 
 ---

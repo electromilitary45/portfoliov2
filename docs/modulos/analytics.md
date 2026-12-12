@@ -1,97 +1,91 @@
 # Módulo: Analytics
 
-Analítica first-party de visitas de página. Tabla: `page_views`.
+Analítica first-party: pageviews enriquecidos + eventos de engagement. UI dedicada en `/admin/analytics`.
 
 ---
 
 ## 1. Flujo completo
 
 ```
-AnalyticsTracker (client, en root layout)
-    │ genera/persiste UUID en localStorage ("portfolio_visitor_id")
-    │ en cada cambio de pathname (excluye /admin y /_)
-    ▼ navigator.sendBeacon (fallback fetch keepalive; delay 500ms en primera carga)
-POST /api/analytics/track   { path, referrer, visitor_id }
-    │ usa SUPABASE_SERVICE_ROLE_KEY si existe (si no, anon key)
-    ▼
-INSERT INTO page_views   (RLS: anon puede insertar)
-    ▼
-getAnalyticsSummary(rangeDays) agrega en el dashboard /admin
+AnalyticsTracker (client, root layout)
+    │ visitor_id (localStorage) + session_id (sessionStorage)
+    │ UTM de la sesión, device hint, webdriver flag
+    ├─ pageview ──► POST /api/analytics/track  ──► page_views
+    │                 (+ UA parse, country Vercel, is_bot)
+    └─ scroll / time / outbound ──► POST /api/analytics/event ──► analytics_events
+
+getAnalyticsSummary(range)  → /admin + /admin/analytics
+getPageViewCount(path)      → /blog/[slug] ("N lecturas")
 ```
 
 ---
 
-## 2. API route
+## 2. APIs
 
-`src/app/api/analytics/track/route.ts` — `force-dynamic`.
+| Ruta | Rol |
+|------|-----|
+| `POST /api/analytics/track` | Insert pageview enriquecido (`force-dynamic`) |
+| `POST /api/analytics/event` | Insert `scroll_depth` \| `engagement_time` \| `outbound_click` |
 
-- Recibe JSON `{ path, referrer, visitor_id }`.
-- Sin env de Supabase → responde `{ ok: true, note: "no config" }` sin insertar.
-- Endpoint público (el middleware lo omite del refresh de sesión).
+Ambas usan `SUPABASE_SERVICE_ROLE_KEY` (fallback anon). Middleware omite `/api/analytics/**` del refresh de sesión.
+
+Helpers: `src/lib/analytics/ua.ts` (parse UA, bot list, clamp), `src/lib/analytics/supabase-admin.ts`.
 
 ---
 
-## 3. Tipos (`analytics.type.ts`)
+## 3. Captura cliente (`AnalyticsTracker`)
+
+- Excluye `/admin/**`, `/_*`, cookies `sb-*`.
+- Pageview: path, referrer, visitor_id, session_id, UTMs, device hint, `is_bot`.
+- Engagement por path:
+  - `scroll_depth` en umbrales 25/50/75/100
+  - `engagement_time` (segundos activos) en `visibilitychange` / `pagehide`
+  - `outbound_click` en anchors externos o `target=_blank`
+
+---
+
+## 4. Tipos (`analytics.type.ts`)
 
 ```ts
 type AnalyticsRange = 7 | 30 | 90
-
-interface PageView         { id; path; referrer; visitorId?; createdAt }
-interface DailyVisits      { date; visits; unique_visitors }
 interface AnalyticsSummary {
-    totalVisits: number;
-    todayVisits: number;
-    uniqueVisitors: number;          // únicos en el rango
-    rangeDays: AnalyticsRange;
-    periodVisits: number;            // visitas en el rango
-    previousPeriodVisits: number;    // rango anterior del mismo tamaño
-    dailyVisits: DailyVisits[];      // buckets diarios del rango
-    topPages: { path; count }[];     // top 8 del rango
-    topReferrers: { referrer; count }[];
-    recentVisits: PageView[];        // últimas 10 globales
+  totalVisits, todayVisits, uniqueVisitors
+  sessions, bounceRate, avgEngagementSeconds, avgScrollDepth
+  rangeDays, periodVisits, previousPeriodVisits
+  dailyVisits, topPages, topReferrers
+  topDevices, topCountries, topUtmSources, topOutbound
+  recentVisits  // con device/country/browser
 }
-
-parseAnalyticsRange(value?) // default 30
 ```
 
 ---
 
-## 4. Service (`analytics.service.ts`)
+## 5. Service
 
 ### `getAnalyticsSummary(rangeDays = 30)`
-Queries paralelas sobre `page_views`:
+Filtra `is_bot = false`. Agrega pageviews del rango + eventos. Calcula sesiones/bounce, tops y engagement medio.
 
-1. Count total histórico.
-2. Count de hoy.
-3. Rows del rango actual (únicos + buckets diarios + `periodVisits`).
-4. Count del periodo anterior (mismo tamaño, para deltas).
-5. Paths del rango.
-6. Referrers no vacíos del rango.
-7. Últimas 10 visitas.
-
-Agregación en JS. Sin Supabase → summary con ceros. UI del dashboard: `?range=7|30|90`.
+### `getPageViewCount(path)`
+Count exacto no-bot para una ruta (lecturas de blog).
 
 ---
 
-## 5. Componentes (`features/analytics/components/`)
+## 6. UI
 
-| Componente | Rol |
-|------------|-----|
-| `AnalyticsRangeSelector` | Links `7d / 30d / 90d` hacia `/admin?range=` |
-| `AnalyticsCards` | Totales, hoy, únicos, periodo + sparkline/delta |
-| `VisitsChart` | Barras CSS del rango; overlay visitas vs únicos |
-| `WeeklyTrend` | Delta del periodo vs periodo anterior |
-| `TopPagesTable` | Path + barras proporcionales (empty state) |
-| `TopReferrers` | Lista de fuentes (empty state) |
-| `RecentVisits` | Últimas visitas con path/referrer/fecha relativa |
+| Superficie | Contenido |
+|------------|-----------|
+| `/admin/analytics` | Página completa: cards, engagement, chart, UTM/devices/countries/outbound, recent |
+| `/admin` | Resumen 30d + link “Abrir analítica” |
+| `/blog/[slug]` | Meta “N lecturas” si count > 0 |
+
+Componentes: `AnalyticsCards`, `AnalyticsRangeSelector` (`basePath`), `EngagementStats`, `NamedCountList`, `VisitsChart`, `WeeklyTrend`, `TopPagesTable`, `TopReferrers`, `RecentVisits`.
+
+Nav admin: ítem **Analítica** → `/admin/analytics`.
 
 ---
 
-## 6. Tracker cliente
+## 7. Privacidad
 
-`src/components/analytics/AnalyticsTracker.tsx` (client component montado en `src/app/layout.tsx`):
-
-- Genera UUID v4 y lo guarda en `localStorage`.
-- Escucha cambios de pathname con `usePathname()` + efecto.
-- **No trackea** `/admin/**`, rutas internas `/_*`, ni **sesiones admin activas** (si existen cookies `sb-*` tu propio tráfico queda excluido de las métricas).
-- Envío con `navigator.sendBeacon` para no bloquear la navegación.
+- No se guarda IP en claro.
+- País solo si existe header `x-vercel-ip-country`.
+- UA se reduce a device/os/browser; no se persiste el string completo.

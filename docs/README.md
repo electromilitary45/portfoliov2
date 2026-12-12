@@ -26,7 +26,7 @@ Documentación técnica del proyecto **Portfolio Derek Leiva**: portafolio perso
 | 2.3 | [Blog](./modulos/blog.md) | CRUD de posts con markdown e imágenes, tabla `blog_posts` |
 | 2.4 | [Perfil](./modulos/perfil.md) | Sobre mí: perfil, experiencia, educación, certificados (drag & drop) |
 | 2.5 | [Dashboard](./modulos/dashboard.md) | Panel `/admin`: atención, mensajes, borradores, stats, analítica con rango |
-| 2.6 | [Analytics](./modulos/analytics.md) | Tracking first-party de visitas, tabla `page_views`, gráficos |
+| 2.6 | [Analytics](./modulos/analytics.md) | Tracking first-party + engagement, `/admin/analytics`, `page_views` / `analytics_events` |
 | 2.7 | [GitHub](./modulos/github.md) | Integración con la API pública de GitHub (stats, contribuciones) |
 | 2.8 | [Contacto](./modulos/contacto.md) | Formulario público, email vía Resend, bandeja en `/admin/mensajes` |
 
@@ -62,6 +62,7 @@ Documentación técnica del proyecto **Portfolio Derek Leiva**: portafolio perso
 | `/admin/blog` | `src/app/(admin)/admin/blog/page.tsx` | Gestión de posts |
 | `/admin/perfil` | `src/app/(admin)/admin/perfil/page.tsx` | Gestión de perfil/experiencia/educación/certificados |
 | `/admin/mensajes` | `src/app/(admin)/admin/mensajes/page.tsx` | Bandeja de mensajes del formulario de contacto |
+| `/admin/analytics` | `src/app/(admin)/admin/analytics/page.tsx` | Analítica web dedicada (tráfico + engagement) |
 
 ### Autenticación `(auth)`
 
@@ -73,7 +74,8 @@ Documentación técnica del proyecto **Portfolio Derek Leiva**: portafolio perso
 
 | Ruta | Archivo | Descripción |
 |------|---------|-------------|
-| `POST /api/analytics/track` | `src/app/api/analytics/track/route.ts` | Registra vistas de página |
+| `POST /api/analytics/track` | `src/app/api/analytics/track/route.ts` | Registra pageviews enriquecidos |
+| `POST /api/analytics/event` | `src/app/api/analytics/event/route.ts` | Registra eventos de engagement |
 | `/sitemap.xml` | `src/app/sitemap.ts` | Sitemap: rutas estáticas + proyectos/posts publicados |
 | `/robots.txt` | `src/app/robots.ts` | Reglas de crawling (bloquea `/admin`, `/api`) |
 | 404 global | `src/app/not-found.tsx` | Página "no encontrada" personalizada |
