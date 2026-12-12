@@ -34,11 +34,12 @@ src/
 │   │   ├── blog/page.tsx
 │   │   ├── blog/[slug]/page.tsx
 │   │   └── contactame/page.tsx
-│   ├── (admin)/admin/              # CMS PRIVADO (sidebar oscura)
-│   │   ├── layout.tsx              # Guardia de auth + navegación
+│   ├── (admin)/admin/              # CMS PRIVADO (sidebar oscura, force-dynamic)
+│   │   ├── layout.tsx              # Guardia de auth + navegación + force-dynamic
 │   │   ├── page.tsx                # Dashboard
 │   │   ├── proyectos/page.tsx
 │   │   ├── blog/page.tsx
+│   │   ├── mensajes/page.tsx
 │   │   └── perfil/page.tsx
 │   ├── (auth)/admin/login/page.tsx # Login independiente (sin nav)
 │   ├── actions/                    # Server Actions ("use server") por módulo
@@ -91,7 +92,7 @@ features/proyectos/
 
 Reglas del patrón:
 
-1. **Modo mock**: cada service comprueba `shouldUseMock*()` — es `true` si faltan `NEXT_PUBLIC_SUPABASE_URL` o `NEXT_PUBLIC_SUPABASE_ANON_KEY`. También hace fallback a mocks dentro de `try/catch` si la query falla. El sitio nunca se rompe por falta de configuración.
+1. **Modo mock**: cada service comprueba `shouldUseMock*()` — es `true` si faltan `NEXT_PUBLIC_SUPABASE_URL` o `NEXT_PUBLIC_SUPABASE_ANON_KEY`. También hace fallback a mocks dentro de `try/catch` si la query falla. El sitio nunca se rompe por falta de configuración. Los `catch` llaman a `unstable_rethrow(err)` primero para no tragar errores internos de Next (`DYNAMIC_SERVER_USAGE`, `redirect`, `notFound`).
 2. **Mappers**: funciones explícitas convierten filas snake_case de Postgres a tipos camelCase de TS.
 3. **Componentes cliente solo donde hacen falta** (modales, formularios con estado); las páginas son Server Components async.
 

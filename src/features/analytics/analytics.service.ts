@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AnalyticsSummary, DailyVisits, PageView } from "@/features/analytics/analytics.type";
 
@@ -163,6 +164,7 @@ export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
       recentVisits,
     };
   } catch (err) {
+    unstable_rethrow(err);
     console.error("Analytics summary error:", err);
     return {
       totalVisits: 0,

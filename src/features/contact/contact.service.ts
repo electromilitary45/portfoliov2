@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ContactMessage } from "@/features/contact/contact-message.type";
 
@@ -46,7 +47,8 @@ export async function getContactMessages(): Promise<ContactMessage[]> {
         }
 
         return (data ?? []).map(mapContactMessage);
-    } catch {
+    } catch (err) {
+        unstable_rethrow(err);
         return [];
     }
 }
@@ -69,7 +71,8 @@ export async function getUnreadMessagesCount(): Promise<number> {
         }
 
         return count ?? 0;
-    } catch {
+    } catch (err) {
+        unstable_rethrow(err);
         return 0;
     }
 }

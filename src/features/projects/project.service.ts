@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { featuredProjects } from "@/features/projects/project.mock";
 import type { Project } from "@/features/projects/project.type";
@@ -71,7 +72,8 @@ export async function getProjects(): Promise<Project[]> {
     }
 
     return data.map((row) => mapProjectRow(row as SupabaseProjectRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return featuredProjects;
   }
 }
@@ -98,7 +100,8 @@ export async function getFeaturedProjects(): Promise<Project[]> {
     }
 
     return data.map((row) => mapProjectRow(row as SupabaseProjectRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return featuredProjects.filter((project) => project.isFeatured);
   }
 }
@@ -125,7 +128,8 @@ export async function getProjectBySlug(slug: string): Promise<Project | null> {
     }
 
     return mapProjectRow(data as SupabaseProjectRow);
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return featuredProjects.find((project) => project.slug === slug) ?? null;
   }
 }
@@ -150,7 +154,8 @@ export async function getAdminProjects(): Promise<Project[]> {
     }
 
     return data.map((row) => mapProjectRow(row as SupabaseProjectRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return featuredProjects;
   }
 }

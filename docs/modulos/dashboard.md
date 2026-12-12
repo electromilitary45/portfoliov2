@@ -76,4 +76,6 @@ Suma de visitas últimos 7 días vs 7 anteriores (calculada en la página desde 
 
 ## 6. Layout del admin
 
-`(admin)/admin/layout.tsx`: guardia de auth, sidebar fija en lg (Dashboard/Proyectos/Blog/Perfil/Mensajes), ThemeToggle variante admin, sign-out. En <lg: `AdminMobileNav`.
+`(admin)/admin/layout.tsx`: `export const dynamic = "force-dynamic"` (CMS autenticado con `cookies()`), guardia de auth, sidebar fija en lg (Dashboard/Proyectos/Blog/Perfil/Mensajes), ThemeToggle variante admin, sign-out. En <lg: `AdminMobileNav`.
+
+Los services que envuelven Supabase en `try/catch` usan `unstable_rethrow` para no tragar la señal `DYNAMIC_SERVER_USAGE` de Next (si se captura, Next no puede optar la ruta a dinámica y acaba en mocks + logs de error).

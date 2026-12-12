@@ -5,6 +5,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminMobileNav } from "@/components/layout/AdminMobileNav";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
+/** Auth + cookies: never statically prerender the CMS. */
+export const dynamic = "force-dynamic";
+
 const adminNavItems = [
     { label: "Dashboard", href: "/admin" },
     { label: "Proyectos", href: "/admin/proyectos" },

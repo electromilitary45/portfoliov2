@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { profile } from "@/features/profile/profile.mock";
 import type { Certificate, Education, Experience, Profile } from "@/features/profile/profile.type";
@@ -64,7 +65,8 @@ export async function getAdminProfile(): Promise<{ headline: string; summary: st
     }
 
     return { headline: data.headline ?? "", summary: data.summary ?? "", avatarUrl: data.avatar_url ?? null };
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return { headline: "", summary: "", avatarUrl: null };
   }
 }
@@ -104,7 +106,8 @@ export async function getProfileWithAvatar(): Promise<Profile & { avatarUrl: str
         ? certificates.data.map((row) => mapCertificateRow(row as unknown as SupabaseCertificateRow))
         : [],
     };
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return { headline: "", summary: "", avatarUrl: null, experience: [], education: [], certificates: [] };
   }
 }
@@ -129,6 +132,7 @@ export async function getExperiences(): Promise<Experience[]> {
 
     return data.map((row) => mapExperienceRow(row as unknown as SupabaseExperienceRow));
   } catch (err) {
+    unstable_rethrow(err);
     console.error("=== SUPABASE EXPERIENCES CATCH ===");
     console.error(err);
     return profile.experience;
@@ -155,6 +159,7 @@ export async function getAdminExperiences(): Promise<Experience[]> {
 
     return data.map((row) => mapExperienceRow(row as unknown as SupabaseExperienceRow));
   } catch (err) {
+    unstable_rethrow(err);
     console.error("=== SUPABASE ADMIN EXPERIENCES CATCH ===");
     console.error(err);
     return profile.experience;
@@ -178,7 +183,8 @@ export async function getEducation(): Promise<Education[]> {
     }
 
     return data.map((row) => mapEducationRow(row as unknown as SupabaseEducationRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return profile.education;
   }
 }
@@ -200,7 +206,8 @@ export async function getAdminEducation(): Promise<Education[]> {
     }
 
     return data.map((row) => mapEducationRow(row as unknown as SupabaseEducationRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return profile.education;
   }
 }
@@ -245,7 +252,8 @@ export async function getCertificates(): Promise<Certificate[]> {
     }
 
     return data.map((row) => mapCertificateRow(row as unknown as SupabaseCertificateRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return profile.certificates;
   }
 }
@@ -268,7 +276,8 @@ export async function getAdminCertificates(): Promise<Certificate[]> {
     }
 
     return data.map((row) => mapCertificateRow(row as unknown as SupabaseCertificateRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return profile.certificates;
   }
 }

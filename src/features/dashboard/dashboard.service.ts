@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { getAdminProjects } from "@/features/projects/project.service";
 import { getAllBlogPostsForAdmin } from "@/features/blog/blog-post.service";
 import { getAdminExperiences } from "@/features/profile/profile.service";
@@ -90,7 +91,8 @@ export async function getDashboardData(): Promise<DashboardData> {
         href: p.href,
       })),
     };
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return {
       projects: { total: 0, published: 0, draft: 0, archived: 0 },
       blogPosts: { total: 0, published: 0, draft: 0, archived: 0 },

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { blogPosts } from "@/features/blog/blog-post.mock";
 import type { BlogPost, BlogPostImage } from "@/features/blog/blog-post.type";
@@ -66,7 +67,8 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
     }
 
     return data.map((row) => mapBlogPostRow(row as SupabaseBlogPostRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return blogPosts;
   }
 }
@@ -99,7 +101,8 @@ export async function getBlogPostBySlug(
     }
 
     return mapBlogPostRow(data as SupabaseBlogPostRow);
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return blogPosts.find((post) => post.slug === slug) ?? null;
   }
 }
@@ -126,7 +129,8 @@ export async function getAllBlogPostsForAdmin(): Promise<BlogPost[]> {
     }
 
     return data.map((row) => mapBlogPostRow(row as SupabaseBlogPostRow));
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return blogPosts;
   }
 }
@@ -152,7 +156,8 @@ export async function getBlogPostById(id: string): Promise<BlogPost | null> {
     }
 
     return mapBlogPostRow(data as SupabaseBlogPostRow);
-  } catch {
+  } catch (err) {
+    unstable_rethrow(err);
     return blogPosts.find((post) => post.id === id) ?? null;
   }
 }
