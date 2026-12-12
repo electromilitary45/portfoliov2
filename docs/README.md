@@ -25,7 +25,7 @@ Documentación técnica del proyecto **Portfolio Derek Leiva**: portafolio perso
 | 2.2 | [Proyectos](./modulos/proyectos.md) | CRUD de proyectos (público + admin), tabla `projects` |
 | 2.3 | [Blog](./modulos/blog.md) | CRUD de posts con markdown e imágenes, tabla `blog_posts` |
 | 2.4 | [Perfil](./modulos/perfil.md) | Sobre mí: perfil, experiencia, educación, certificados (drag & drop) |
-| 2.5 | [Dashboard](./modulos/dashboard.md) | Panel `/admin`: estadísticas, recientes, acciones rápidas |
+| 2.5 | [Dashboard](./modulos/dashboard.md) | Panel `/admin`: atención, mensajes, borradores, stats, analítica con rango |
 | 2.6 | [Analytics](./modulos/analytics.md) | Tracking first-party de visitas, tabla `page_views`, gráficos |
 | 2.7 | [GitHub](./modulos/github.md) | Integración con la API pública de GitHub (stats, contribuciones) |
 | 2.8 | [Contacto](./modulos/contacto.md) | Formulario público, email vía Resend, bandeja en `/admin/mensajes` |

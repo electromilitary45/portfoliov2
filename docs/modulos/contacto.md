@@ -49,7 +49,7 @@ Bandeja /admin/mensajes (revalidatePath tras cada envío exitoso)
 | Acción | Auth | Efecto |
 |--------|------|--------|
 | `send-contact-message.action.ts` | Pública | Honeypot + validación + insert BD + email Resend |
-| `mark-message-read.action.ts` | Requiere sesión (RLS) | Toggle `is_read` |
+| `mark-message-read.action.ts` | Requiere sesión (RLS) | Toggle `is_read`; acepta `redirectTo` (solo paths `/admin*`); revalida `/admin` y `/admin/mensajes` |
 | `delete-contact-message.action.ts` | Requiere sesión (RLS) | Elimina mensaje |
 
 > La acción de envío es pública por diseño (RLS permite INSERT a anon **y** authenticated — migración [015], porque el admin puede navegar el sitio logueado y su JWT viaja en las cookies); las acciones de gestión dependen del usuario autenticado del CMS.
@@ -59,7 +59,7 @@ Bandeja /admin/mensajes (revalidatePath tras cada envío exitoso)
 ## 5. Service y tipos
 
 - `features/contact/contact-message.type.ts`: `ContactMessage { id, name, email, message, isRead, createdAt }`.
-- `features/contact/contact.service.ts`: `getContactMessages()` (todos, `created_at` desc; mock `[]` sin config).
+- `features/contact/contact.service.ts`: `getContactMessages()` (todos, `created_at` desc; mock `[]` sin config); `getUnreadMessagesCount()`; `getUnreadMessages(limit)` para el preview del dashboard.
 - `features/contact/components/ContactNotificationEmail.tsx`: plantilla HTML del email (JSX inline styles, estilo del sitio). Requiere `@react-email/render` instalado — `resend` lo usa para renderizar el componente `react:`; sin él lanza "Failed to render React component".
 
 ---

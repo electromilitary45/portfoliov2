@@ -86,7 +86,7 @@ Todas verifican sesión (`getUser()` → `"No autorizado"`) y hacen `revalidateP
 | Componente | Tipo | Rol |
 |------------|------|-----|
 | `BlogPostCard.tsx` | Server | Card pública: cover en grayscale que colorea al hover, meta, tags |
-| `CreateBlogPostModal.tsx` | Client | Modal de creación |
+| `CreateBlogPostModal.tsx` | Client | Modal de creación; `defaultOpen` vía `?new=1` desde el dashboard |
 | `CreateBlogPostForm.tsx` | Form | Título, excerpt, tags, textarea markdown, inputs dinámicos multi-imagen con preview + alt + order |
 | `EditBlogPostButton.tsx` | Client | Modal de edición |
 | `EditBlogPostForm.tsx` | Form | Mantiene imágenes existentes vía hidden `currentImages` JSON; reemplazar/añadir/borrar por orden; reordenado con estado |

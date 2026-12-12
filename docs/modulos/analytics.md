@@ -16,7 +16,7 @@ POST /api/analytics/track   { path, referrer, visitor_id }
     ▼
 INSERT INTO page_views   (RLS: anon puede insertar)
     ▼
-getAnalyticsSummary() agrega en el dashboard /admin
+getAnalyticsSummary(rangeDays) agrega en el dashboard /admin
 ```
 
 ---
@@ -34,34 +34,42 @@ getAnalyticsSummary() agrega en el dashboard /admin
 ## 3. Tipos (`analytics.type.ts`)
 
 ```ts
+type AnalyticsRange = 7 | 30 | 90
+
 interface PageView         { id; path; referrer; visitorId?; createdAt }
 interface DailyVisits      { date; visits; unique_visitors }
 interface AnalyticsSummary {
     totalVisits: number;
     todayVisits: number;
-    uniqueVisitors: number;
-    dailyVisits: DailyVisits[];   // últimos 30 días
-    topPages: { path; visits }[];       // top 8
-    topReferrers: { referrer; count }[];// top 8
-    recentVisits: PageView[];           // últimas 10
+    uniqueVisitors: number;          // únicos en el rango
+    rangeDays: AnalyticsRange;
+    periodVisits: number;            // visitas en el rango
+    previousPeriodVisits: number;    // rango anterior del mismo tamaño
+    dailyVisits: DailyVisits[];      // buckets diarios del rango
+    topPages: { path; count }[];     // top 8 del rango
+    topReferrers: { referrer; count }[];
+    recentVisits: PageView[];        // últimas 10 globales
 }
+
+parseAnalyticsRange(value?) // default 30
 ```
 
 ---
 
 ## 4. Service (`analytics.service.ts`)
 
-### `getAnalyticsSummary()`
-6 queries paralelas sobre `page_views`:
+### `getAnalyticsSummary(rangeDays = 30)`
+Queries paralelas sobre `page_views`:
 
-1. Count total.
+1. Count total histórico.
 2. Count de hoy.
-3. Rows de los últimos 30 días (para únicos y buckets diarios).
-4. Paths.
-5. Referrers no vacíos.
-6. Últimas 10.
+3. Rows del rango actual (únicos + buckets diarios + `periodVisits`).
+4. Count del periodo anterior (mismo tamaño, para deltas).
+5. Paths del rango.
+6. Referrers no vacíos del rango.
+7. Últimas 10 visitas.
 
-La agregación (Set de visitantes únicos, mapa diario, top-8 de páginas/referrers) se hace en JS. Si Supabase no está configurado → summary con ceros.
+Agregación en JS. Sin Supabase → summary con ceros. UI del dashboard: `?range=7|30|90`.
 
 ---
 
@@ -69,10 +77,13 @@ La agregación (Set de visitantes únicos, mapa diario, top-8 de páginas/referr
 
 | Componente | Rol |
 |------------|-----|
-| `AnalyticsCards` | Tarjetas: visitas totales, hoy, visitantes únicos |
-| `VisitsChart` | Gráfico de barras CSS puro de 30 días; overlay visitas vs únicos con tooltips |
-| `TopPagesTable` | Tabla path + barras rojas proporcionales |
-| `TopReferrers` | Lista; `(direct)` se muestra como "🔗 Directo" |
+| `AnalyticsRangeSelector` | Links `7d / 30d / 90d` hacia `/admin?range=` |
+| `AnalyticsCards` | Totales, hoy, únicos, periodo + sparkline/delta |
+| `VisitsChart` | Barras CSS del rango; overlay visitas vs únicos |
+| `WeeklyTrend` | Delta del periodo vs periodo anterior |
+| `TopPagesTable` | Path + barras proporcionales (empty state) |
+| `TopReferrers` | Lista de fuentes (empty state) |
+| `RecentVisits` | Últimas visitas con path/referrer/fecha relativa |
 
 ---
 

@@ -7,7 +7,14 @@ import { DeleteBlogPostButton } from "@/features/blog/components/DeleteBlogPostB
 import { BlogPostStatusAction } from "@/features/blog/components/BlogPostStatusAction";
 import { Eye, EyeOff, Archive } from "lucide-react";
 
-export default async function AdminBlogPage() {
+type AdminBlogPageProps = {
+    searchParams: Promise<{ new?: string }>;
+};
+
+export default async function AdminBlogPage({
+    searchParams,
+}: AdminBlogPageProps) {
+    const params = await searchParams;
     const posts = await getAllBlogPostsForAdmin();
 
     return (
@@ -20,7 +27,7 @@ export default async function AdminBlogPage() {
                         title="Gestionar artículos."
                         description="Crea, edita y administra los posts del blog."
                     />
-                    <CreateBlogPostModal />
+                    <CreateBlogPostModal defaultOpen={params.new === "1"} />
                 </div>
 
                 <section className="mt-14 border-t border-white/10 pt-10">

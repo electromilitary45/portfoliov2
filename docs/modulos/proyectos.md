@@ -83,7 +83,7 @@ Todas: check `getUser()` (lanza `"No autorizado"`), luego `revalidatePath` de la
 | Componente | Tipo | Rol |
 |------------|------|-----|
 | `ProjectCard.tsx` | Server | Card pública (imagen, índice sort_order, estado, título, resumen, stack); toda la card es Link |
-| `CreateProjectModal.tsx` | Client | Abre Modal con formulario |
+| `CreateProjectModal.tsx` | Client | Abre Modal con formulario; `defaultOpen` vía `?new=1` desde el dashboard |
 | `CreateProjectForm.tsx` | Server-action form | Campos: title, summary, description, stack (CSV), githubUrl, demoUrl, imageFile, imageAlt, status, isFeatured |
 | `EditProjectButton.tsx` | Client | Modal de edición |
 | `EditProjectForm.tsx` | Form | Mismos campos prefill + hidden projectId/currentImageUrl/publishedAt |

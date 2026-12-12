@@ -76,3 +76,31 @@ export async function getUnreadMessagesCount(): Promise<number> {
         return 0;
     }
 }
+
+export async function getUnreadMessages(
+    limit = 5,
+): Promise<ContactMessage[]> {
+    if (shouldUseMock()) {
+        return [];
+    }
+
+    try {
+        const supabase = await createSupabaseServerClient();
+
+        const { data, error } = await supabase
+            .from("contact_messages")
+            .select("id, name, email, message, is_read, created_at")
+            .eq("is_read", false)
+            .order("created_at", { ascending: false })
+            .limit(limit);
+
+        if (error) {
+            return [];
+        }
+
+        return (data ?? []).map(mapContactMessage);
+    } catch (err) {
+        unstable_rethrow(err);
+        return [];
+    }
+}

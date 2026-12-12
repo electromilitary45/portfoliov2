@@ -54,6 +54,7 @@ Pendientes de mejora del portfolio, priorizados según referencia de portfolios 
 
 ## ✅ Hecho recientemente
 
+- [x] **2026-12-11 — Dashboard admin v2 (funciones + UI)**: reordenado a operativo → contenido → analítica. Nuevos `AttentionPanel`, `UnreadMessagesPanel`, borradores, header con fecha, stats compactas (4), deep-links `?new=1` a create modals, analítica con rango 7/30/90 + deltas/sparkline/`RecentVisits`/empty states. `StatsCard` con `Link`, `RecentList` con fechas relativas y hrefs admin. Docs: dashboard, analytics, contacto.
 - [x] **2026-12-11 — Fix `/admin` Dynamic Server Usage**: Next intentaba prerender estático de `/admin`; `cookies()` en el cliente Supabase lanzaba `DYNAMIC_SERVER_USAGE` y los `try/catch` de los services lo tragaban (mocks + logs). Fix: `export const dynamic = "force-dynamic"` en `(admin)/admin/layout.tsx` + `unstable_rethrow` en catches de dashboard/analytics/contact/profile/projects/blog.
 - [x] **2026-09-18 — UI/UX mejora `/sobre-mi`**: rediseño visual de la página "Sobre mí" con mejoras de presentación:
   - **Timeline visual real** en `ExperienceTimeline`: línea vertical con dots/conectores, borde lateral rojo, icono `Briefcase`.

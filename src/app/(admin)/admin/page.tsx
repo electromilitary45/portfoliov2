@@ -1,145 +1,242 @@
-import { FolderKanban, FileText, Briefcase, Award, Mail } from "lucide-react";
+import { FolderKanban, FileText, Mail, UserRound } from "lucide-react";
 import Link from "next/link";
 import { getDashboardData } from "@/features/dashboard/dashboard.service";
-import { getAnalyticsSummary } from "@/features/analytics/analytics.service";
-import { getUnreadMessagesCount } from "@/features/contact/contact.service";
+import {
+  getAnalyticsSummary,
+} from "@/features/analytics/analytics.service";
+import { parseAnalyticsRange } from "@/features/analytics/analytics.type";
+import {
+  getUnreadMessages,
+  getUnreadMessagesCount,
+} from "@/features/contact/contact.service";
 import { StatsCard } from "@/features/dashboard/components/StatsCard";
 import { RecentList } from "@/features/dashboard/components/RecentList";
 import { StatusBar } from "@/features/dashboard/components/StatusBar";
+import { AttentionPanel } from "@/features/dashboard/components/AttentionPanel";
+import { UnreadMessagesPanel } from "@/features/dashboard/components/UnreadMessagesPanel";
 import { AnalyticsCards } from "@/features/analytics/components/AnalyticsCards";
+import { AnalyticsRangeSelector } from "@/features/analytics/components/AnalyticsRangeSelector";
 import { VisitsChart } from "@/features/analytics/components/VisitsChart";
 import { TopPagesTable } from "@/features/analytics/components/TopPagesTable";
 import { TopReferrers } from "@/features/analytics/components/TopReferrers";
 import { WeeklyTrend } from "@/features/analytics/components/WeeklyTrend";
+import { RecentVisits } from "@/features/analytics/components/RecentVisits";
 
-export default async function AdminDashboardPage() {
-  const [data, analytics, unreadMessages] = await Promise.all([
-    getDashboardData(),
-    getAnalyticsSummary(),
+type AdminDashboardPageProps = {
+  searchParams: Promise<{ range?: string; updated?: string }>;
+};
+
+export default async function AdminDashboardPage({
+  searchParams,
+}: AdminDashboardPageProps) {
+  const params = await searchParams;
+  const rangeDays = parseAnalyticsRange(params.range);
+
+  const [unreadMessages, unreadPreview] = await Promise.all([
     getUnreadMessagesCount(),
+    getUnreadMessages(3),
   ]);
 
-  const quickActions = [
-    { label: "Nuevo Proyecto", href: "/admin/proyectos" },
-    { label: "Nuevo Post", href: "/admin/blog" },
-    { label: "Editar Perfil", href: "/admin/perfil" },
-  ];
+  const [data, analytics] = await Promise.all([
+    getDashboardData(unreadMessages),
+    getAnalyticsSummary(rangeDays),
+  ]);
 
-  // Tendencia: últimos 7 días vs los 7 anteriores (dailyVisits va de más
-  // antiguo a más reciente).
-  const visits = analytics.dailyVisits.map((d) => d.visits);
-  const last7 = visits.slice(-7).reduce((sum, n) => sum + n, 0);
-  const prev7 = visits.slice(-14, -7).reduce((sum, n) => sum + n, 0);
+  const todayLabel = new Date().toLocaleDateString("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  const quickActions = [
+    { label: "Nuevo Proyecto", href: "/admin/proyectos?new=1" },
+    { label: "Nuevo Post", href: "/admin/blog?new=1" },
+    { label: "Editar Perfil", href: "/admin/perfil" },
+    { label: "Ver mensajes", href: "/admin/mensajes" },
+  ];
 
   return (
     <div className="p-6 lg:p-10">
-      <div className="mb-10">
-        <h1 className="text-3xl font-light text-white">Dashboard</h1>
-        <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
-          Panel de control de tu portafolio
+      <div className="mb-10 flex flex-col gap-4 border-b border-white/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
+            {todayLabel}
+          </p>
+          <h1 className="mt-2 text-3xl font-light text-white">Dashboard</h1>
+          <p className="mt-1.5 max-w-xl text-sm text-neutral-400">
+            Qué revisar hoy, borradores pendientes y tráfico del sitio público.
+          </p>
+        </div>
+        <Link
+          href="/"
+          className="border border-white/10 px-4 py-2.5 text-sm text-neutral-300 transition hover:border-white/30 hover:text-white"
+        >
+          Ver sitio público
+        </Link>
+      </div>
+
+      {params.updated === "true" && (
+        <p className="mb-6 border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-300">
+          Mensaje actualizado.
         </p>
-      </div>
+      )}
 
-      {/* Stats Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatsCard
-          label="Proyectos"
-          value={data.projects.total}
-          icon={FolderKanban}
-          sub={`${data.projects.published} publicados · ${data.projects.draft} borradores`}
-          href="/admin/proyectos"
-          accent
+      {/* Operativo: atención + mensajes + borradores */}
+      <section className="grid gap-4 xl:grid-cols-3">
+        <AttentionPanel items={data.attention} />
+        <UnreadMessagesPanel
+          messages={unreadPreview}
+          totalUnread={unreadMessages}
         />
-        <StatsCard
-          label="Blog"
-          value={data.blogPosts.total}
-          icon={FileText}
-          sub={`${data.blogPosts.published} publicados · ${data.blogPosts.draft} borradores`}
-          href="/admin/blog"
-        />
-        <StatsCard
-          label="Experiencia"
-          value={data.experiences}
-          icon={Briefcase}
-          href="/admin/perfil"
-        />
-        <StatsCard
-          label="Certificados"
-          value={data.certificates}
-          icon={Award}
-          href="/admin/perfil"
-        />
-        <StatsCard
-          label="Mensajes"
-          value={unreadMessages}
-          icon={Mail}
-          sub={
-            unreadMessages > 0 ? "sin leer — revisa tu bandeja" : "todo al día"
-          }
-          href="/admin/mensajes"
-          accent={unreadMessages > 0}
-        />
-      </div>
+        <div className="space-y-4">
+          <RecentList
+            title="Borradores de proyectos"
+            items={data.draftProjects}
+            emptyText="No hay borradores de proyectos"
+            createHref="/admin/proyectos?new=1"
+            createLabel="Crear"
+          />
+          <RecentList
+            title="Borradores de posts"
+            items={data.draftPosts}
+            emptyText="No hay borradores de posts"
+            createHref="/admin/blog?new=1"
+            createLabel="Crear"
+          />
+        </div>
+      </section>
 
-      {/* Status bars */}
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <StatusBar
-          published={data.projects.published}
-          draft={data.projects.draft}
-          archived={data.projects.archived}
-          total={data.projects.total}
-        />
-        <StatusBar
-          published={data.blogPosts.published}
-          draft={data.blogPosts.draft}
-          archived={data.blogPosts.archived}
-          total={data.blogPosts.total}
-        />
-      </div>
-
-      {/* Analytics Section */}
-      <div className="mt-12">
+      {/* Salud de contenido */}
+      <section className="mt-12">
         <div className="mb-6">
-          <h2 className="text-xl font-light text-white">Analítica Web</h2>
+          <h2 className="text-xl font-light text-white">Contenido</h2>
           <p className="mt-1 font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
-            Tráfico y visitantes del sitio público
+            Métricas principales del CMS
           </p>
         </div>
 
-        <AnalyticsCards
-          totalVisits={analytics.totalVisits}
-          todayVisits={analytics.todayVisits}
-          uniqueVisitors={analytics.uniqueVisitors}
-        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatsCard
+            label="Proyectos"
+            value={data.projects.total}
+            icon={FolderKanban}
+            sub={`${data.projects.published} publicados · ${data.projects.draft} borradores`}
+            href="/admin/proyectos"
+            accent
+          />
+          <StatsCard
+            label="Blog"
+            value={data.blogPosts.total}
+            icon={FileText}
+            sub={`${data.blogPosts.published} publicados · ${data.blogPosts.draft} borradores`}
+            href="/admin/blog"
+          />
+          <StatsCard
+            label="Mensajes"
+            value={unreadMessages}
+            icon={Mail}
+            sub={
+              unreadMessages > 0 ? "sin leer — revisa tu bandeja" : "todo al día"
+            }
+            href="/admin/mensajes"
+            accent={unreadMessages > 0}
+          />
+          <StatsCard
+            label="Perfil"
+            value={data.experiences + data.education + data.certificates}
+            icon={UserRound}
+            sub={`${data.experiences} exp · ${data.education} edu · ${data.certificates} cert`}
+            href="/admin/perfil"
+          />
+        </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <VisitsChart data={analytics.dailyVisits} />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <StatusBar
+            label="Estado proyectos"
+            published={data.projects.published}
+            draft={data.projects.draft}
+            archived={data.projects.archived}
+            total={data.projects.total}
+          />
+          <StatusBar
+            label="Estado blog"
+            published={data.blogPosts.published}
+            draft={data.blogPosts.draft}
+            archived={data.blogPosts.archived}
+            total={data.blogPosts.total}
+          />
+        </div>
+      </section>
+
+      {/* Analítica */}
+      <section className="mt-12">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-xl font-light text-white">Analítica Web</h2>
+            <p className="mt-1 font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
+              Tráfico y visitantes del sitio público
+            </p>
           </div>
-          <WeeklyTrend current={last7} previous={prev7} />
+          <AnalyticsRangeSelector current={rangeDays} />
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <TopPagesTable data={analytics.topPages} />
-          <TopReferrers data={analytics.topReferrers} />
-        </div>
-      </div>
+        {analytics.periodVisits === 0 && analytics.totalVisits === 0 ? (
+          <div className="border border-white/10 bg-white/[0.02] px-5 py-10 text-center">
+            <p className="text-sm text-neutral-400">
+              Todavía no hay tráfico registrado. Cuando el sitio reciba visitas,
+              verás gráficos y páginas populares aquí.
+            </p>
+          </div>
+        ) : (
+          <>
+            <AnalyticsCards
+              totalVisits={analytics.totalVisits}
+              todayVisits={analytics.todayVisits}
+              uniqueVisitors={analytics.uniqueVisitors}
+              periodVisits={analytics.periodVisits}
+              previousPeriodVisits={analytics.previousPeriodVisits}
+              rangeDays={analytics.rangeDays}
+              sparkline={analytics.dailyVisits}
+            />
 
-      {/* Recent Items + Quick Actions */}
-      <div className="mt-12 grid gap-6 lg:grid-cols-3">
+            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <VisitsChart
+                  data={analytics.dailyVisits}
+                  rangeDays={analytics.rangeDays}
+                />
+              </div>
+              <WeeklyTrend
+                current={analytics.periodVisits}
+                previous={analytics.previousPeriodVisits}
+                rangeDays={analytics.rangeDays}
+              />
+            </div>
+
+            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+              <TopPagesTable data={analytics.topPages} />
+              <TopReferrers data={analytics.topReferrers} />
+              <RecentVisits data={analytics.recentVisits} />
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Recientes + acciones */}
+      <section className="mt-12 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <RecentList
             title="Últimos Proyectos"
             items={data.recentProjects}
             emptyText="No hay proyectos todavía"
-            createHref="/admin/proyectos"
+            createHref="/admin/proyectos?new=1"
             createLabel="Crear"
           />
           <RecentList
             title="Últimos Posts"
             items={data.recentPosts}
             emptyText="No hay posts todavía"
-            createHref="/admin/blog"
+            createHref="/admin/blog?new=1"
             createLabel="Crear"
           />
         </div>
@@ -168,7 +265,7 @@ export default async function AdminDashboardPage() {
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

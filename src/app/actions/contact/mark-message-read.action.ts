@@ -7,9 +7,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export async function markMessageReadAction(formData: FormData) {
     const messageId = String(formData.get("messageId") ?? "");
     const isRead = String(formData.get("isRead") ?? "") === "true";
+    const redirectTo = String(formData.get("redirectTo") ?? "/admin/mensajes");
+    const safeRedirect =
+        redirectTo.startsWith("/admin") ? redirectTo : "/admin/mensajes";
 
     if (!messageId) {
-        redirect("/admin/mensajes?error=missing_message_id");
+        redirect(`${safeRedirect}?error=missing_message_id`);
     }
 
     const supabase = await createSupabaseServerClient();
@@ -20,10 +23,12 @@ export async function markMessageReadAction(formData: FormData) {
         .eq("id", messageId);
 
     if (error) {
-        redirect("/admin/mensajes?error=update_failed");
+        redirect(`${safeRedirect}?error=update_failed`);
     }
 
+    revalidatePath("/admin");
     revalidatePath("/admin/mensajes");
 
-    redirect("/admin/mensajes?updated=true");
+    const separator = safeRedirect.includes("?") ? "&" : "?";
+    redirect(`${safeRedirect}${separator}updated=true`);
 }

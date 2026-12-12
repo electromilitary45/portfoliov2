@@ -8,7 +8,14 @@ import { ProjectStatusAction } from "@/features/projects/components/ProjectStatu
 import { EditProjectButton } from "@/features/projects/components/EditProjectButton";
 
 
-export default async function AdminProjectsPage() {
+type AdminProjectsPageProps = {
+    searchParams: Promise<{ new?: string }>;
+};
+
+export default async function AdminProjectsPage({
+    searchParams,
+}: AdminProjectsPageProps) {
+    const params = await searchParams;
     const projects = await getAdminProjects();
 
     return (
@@ -37,7 +44,7 @@ export default async function AdminProjectsPage() {
                             </p>
                         </div>
 
-                        <CreateProjectModal />
+                        <CreateProjectModal defaultOpen={params.new === "1"} />
                     </div>
                 </section>
 

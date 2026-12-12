@@ -2,17 +2,18 @@ import type { DailyVisits } from "@/features/analytics/analytics.type";
 
 type VisitsChartProps = {
   data: DailyVisits[];
+  rangeDays: number;
 };
 
-export function VisitsChart({ data }: VisitsChartProps) {
-  if (data.length === 0) {
+export function VisitsChart({ data, rangeDays }: VisitsChartProps) {
+  if (data.length === 0 || data.every((d) => d.visits === 0)) {
     return (
       <div className="border border-white/10 bg-white/[0.02] p-5">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
-          Tráfico Diario (30 días)
+          Tráfico Diario ({rangeDays} días)
         </p>
         <p className="mt-8 text-center text-sm text-neutral-600">
-          No hay datos de tráfico todavía
+          No hay datos de tráfico en este rango
         </p>
       </div>
     );
@@ -22,9 +23,9 @@ export function VisitsChart({ data }: VisitsChartProps) {
 
   return (
     <div className="border border-white/10 bg-white/[0.02] p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-neutral-500">
-          Tráfico Diario (30 días)
+          Tráfico Diario ({rangeDays} días)
         </p>
         <div className="flex gap-4">
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-neutral-400">

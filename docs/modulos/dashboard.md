@@ -1,6 +1,6 @@
 # Módulo: Dashboard
 
-Panel principal de `/admin` con métricas agregadas de contenido y tráfico.
+Panel principal de `/admin` orientado a **acción**: pendientes del día, bandeja, borradores, salud de contenido y analítica con rango seleccionable.
 
 ---
 
@@ -8,12 +8,19 @@ Panel principal de `/admin` con métricas agregadas de contenido y tráfico.
 
 `/admin` — `src/app/(admin)/admin/page.tsx`
 
-Ejecuta en paralelo:
+Query params:
+- `range=7|30|90` — ventana de analítica (default `30`)
+- `updated=true` — feedback tras marcar un mensaje como leído desde el dashboard
+
+Carga en paralelo:
 ```ts
-const [data, analytics, unreadMessages] = await Promise.all([
-    getDashboardData(),
-    getAnalyticsSummary(),   // ver módulo Analytics
-    getUnreadMessagesCount(), // features/contact
+const [unreadMessages, unreadPreview] = await Promise.all([
+  getUnreadMessagesCount(),
+  getUnreadMessages(3),
+]);
+const [data, analytics] = await Promise.all([
+  getDashboardData(unreadMessages),
+  getAnalyticsSummary(rangeDays),
 ]);
 ```
 
@@ -21,38 +28,42 @@ const [data, analytics, unreadMessages] = await Promise.all([
 
 ## 2. Service (`features/dashboard/dashboard.service.ts`)
 
-### Tipos
+### Tipos principales
 ```ts
-interface ContentStats  { total; published; draft; archived }
+interface ContentStats { total; published; draft; archived }
+interface AttentionItem { id; label; detail; href; tone: "alert"|"warn"|"info" }
+interface DashboardRecentItem { id; title; status; href; date?; tags? }
 interface DashboardData {
-    projects: ContentStats;
-    blogPosts: ContentStats;
-    experiences: number;
-    education: number;
-    certificates: number;
-    recentProjects: Project[];   // últimos 5
-    recentPosts: BlogPost[];     // últimos 5
+  projects / blogPosts: ContentStats
+  experiences / education / certificates: number
+  projectsWithoutImage: number
+  profileIncomplete: boolean
+  attention: AttentionItem[]
+  draftProjects / draftPosts: DashboardRecentItem[]  // hasta 5
+  recentProjects / recentPosts: DashboardRecentItem[] // hasta 5, href admin
 }
 ```
-> `getGitHubStats()` fue retirado del dashboard (métricas públicas decorativas). Sigue usándose en el sitio público (hero/home).
 
-### `getDashboardData()`
-Agrega en paralelo los services de proyectos, blog y perfil. Calcula stats por estado y recortes de recientes. Si algo falla → estructura con ceros.
+### `getDashboardData(unreadMessages?)`
+Agrega projects, blog, perfil (experiencias/edu/certs + `getAdminProfile`). Calcula stats, borradores, recientes con links a `/admin/proyectos` y `/admin/blog`, y la lista **Atención hoy** (mensajes, borradores, sin imagen, perfil incompleto).
 
 ---
 
-## 3. Secciones renderizadas
+## 3. Secciones renderizadas (orden)
 
-| Sección | Componentes | Datos |
-|---------|-------------|-------|
-| StatsCards ×5 | `StatsCard` | Proyectos, Blog, Experiencia, Certificados y **Mensajes sin leer** (link a `/admin/mensajes`, acento rojo cuando hay pendientes) |
-| Estado de contenido | `StatusBar` ×2 | Barras verde/amarilla/gris draft/published/archived |
-| Analítica | `AnalyticsCards`, `VisitsChart`, `WeeklyTrend`, `TopPagesTable`, `TopReferrers` | Ver módulo [Analytics](./analytics.md) |
-| Recientes ×2 | `RecentList` | Últimos 5 proyectos/posts con punto de estado |
-| Acciones rápidas | Links | Crear proyecto/post, editar perfil, ver sitio público |
+| # | Sección | Componentes | Rol |
+|---|---------|-------------|-----|
+| 1 | Header | fecha + título + “Ver sitio” | Contexto del día |
+| 2 | Operativo | `AttentionPanel`, `UnreadMessagesPanel`, borradores (`RecentList` ×2) | Qué hacer ahora |
+| 3 | Contenido | `StatsCard` ×4, `StatusBar` ×2 | Proyectos, Blog, Mensajes, Perfil (exp+edu+cert) |
+| 4 | Analítica | rango + cards + chart + trend + tops + `RecentVisits` | Ver módulo [Analytics](./analytics.md) |
+| 5 | Recientes + acciones | `RecentList` ×2 + quick actions | Navegación / crear con `?new=1` |
 
-### Tendencia semanal (`WeeklyTrend`)
-Suma de visitas últimos 7 días vs 7 anteriores (calculada en la página desde `analytics.dailyVisits`). Muestra delta % con flecha ▲/▼ coloreada, o "nuevo" si no había datos previos.
+### Acciones rápidas
+Links reales de creación: `/admin/proyectos?new=1`, `/admin/blog?new=1` (abren el modal de create). También perfil y mensajes.
+
+### Mensajes sin leer
+Preview (nombre, email, extracto, fecha relativa) + Server Action `markMessageReadAction` con `redirectTo=/admin`.
 
 ---
 
@@ -60,22 +71,23 @@ Suma de visitas últimos 7 días vs 7 anteriores (calculada en la página desde 
 
 | Componente | Rol |
 |------------|-----|
-| `StatsCard` | Icono + contador + sub + link opcional + acento |
-| `StatusBar` | Barra proporcional de estados |
-| `RecentList` | Últimos 5 ítems con estado |
-
-(AnalyticsCards/VisitsChart/WeeklyTrend/TopPagesTable/TopReferrers viven en `features/analytics/components/`.)
+| `StatsCard` | Contador con `Link` de Next + acento opcional |
+| `StatusBar` | Barra proporcional draft/published/archived (+ label) |
+| `RecentList` | Lista con estado, fecha relativa y link admin |
+| `AttentionPanel` | Checklist de pendientes del día |
+| `UnreadMessagesPanel` | Inbox compacto + marcar leído |
+| `relative-date.ts` | Helper de fechas relativas en español |
 
 ---
 
 ## 5. Precisión de métricas
 
-- El tracker **excluye sesiones admin**: si existen cookies `sb-*` (usuario logueado en el CMS), `AnalyticsTracker` no envía eventos → tu propio tráfico no contamina.
-- Sigue excluyendo `/admin/**` y rutas internas.
-- Limitación conocida: no filtra bots que ejecuten JS; `uniqueVisitors` se calcula sobre la ventana de 30 días.
+- El tracker **excluye sesiones admin**: cookies `sb-*` → no se envían eventos.
+- Excluye `/admin/**` y rutas internas.
+- Limitación: no filtra bots con JS; `uniqueVisitors` es del rango seleccionado.
 
 ## 6. Layout del admin
 
-`(admin)/admin/layout.tsx`: `export const dynamic = "force-dynamic"` (CMS autenticado con `cookies()`), guardia de auth, sidebar fija en lg (Dashboard/Proyectos/Blog/Perfil/Mensajes), ThemeToggle variante admin, sign-out. En <lg: `AdminMobileNav`.
+`(admin)/admin/layout.tsx`: `export const dynamic = "force-dynamic"`, guardia de auth, sidebar, ThemeToggle admin, sign-out, `AdminMobileNav`.
 
-Los services que envuelven Supabase en `try/catch` usan `unstable_rethrow` para no tragar la señal `DYNAMIC_SERVER_USAGE` de Next (si se captura, Next no puede optar la ruta a dinámica y acaba en mocks + logs de error).
+Services con `try/catch` usan `unstable_rethrow` para no tragar `DYNAMIC_SERVER_USAGE`.
